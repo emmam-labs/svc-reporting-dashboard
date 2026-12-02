@@ -2,10 +2,80 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Service Reporting POC</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 48px auto; padding: 0 16px; color: #222; }
+    button { font-size: 16px; padding: 10px 16px; cursor: pointer; margin-right: 8px; }
+    .hidden { display: none; }
+    .note { color: #666; font-size: 14px; }
+  </style>
 </head>
 <body>
   <h1>Service Reporting POC</h1>
-  <p>Coming soon. This page will show dummy data only.</p>
+  <p id="status">Loading…</p>
+
+  <button id="signin" class="hidden">Sign in with Google</button>
+
+  <div id="content" class="hidden">
+    <p>✅ You're signed in and on the approved list.</p>
+    <p class="note">The dashboard will appear here in a later step.</p>
+  </div>
+
+  <button id="signout" class="hidden">Sign out</button>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-auth.js";
+    import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
+    // Your Firebase settings come next
+    console.log("Loading settings");
+
+const firebaseConfig = {
+  apiKey: "AIzaSyD3uo0QuHTRkLjkJ1gwHVqD9_V-t3mEQvk",
+  authDomain: "svc-reporting-poc.firebaseapp.com",
+  projectId: "svc-reporting-poc",
+  storageBucket: "svc-reporting-poc.firebasestorage.app",
+  messagingSenderId: "549784605730",
+  appId: "1:549784605730:web:b144ba30f46b92ff93667b"
+};
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const statusEl = document.getElementById("status");
+    const signinBtn = document.getElementById("signin");
+    const signoutBtn = document.getElementById("signout");
+    const contentEl = document.getElementById("content");
+
+    signinBtn.onclick = () => signInWithPopup(auth, new GoogleAuthProvider())
+      .catch(() => { statusEl.textContent = "Sign-in didn't finish. If nothing popped up, allow pop-ups for this site and try again."; });
+    signoutBtn.onclick = () => signOut(auth);
+
+    onAuthStateChanged(auth, async (user) => {
+      contentEl.classList.add("hidden");
+      if (!user) {
+        statusEl.textContent = "Please sign in to view the dashboard.";
+        signinBtn.classList.remove("hidden");
+        signoutBtn.classList.add("hidden");
+        return;
+      }
+      signinBtn.classList.add("hidden");
+      signoutBtn.classList.remove("hidden");
+      statusEl.textContent = "Checking access…";
+      try {
+        const entry = await getDoc(doc(db, "allowlist", user.email.toLowerCase()));
+        if (entry.exists()) {
+          statusEl.textContent = "Signed in as " + user.email;
+          contentEl.classList.remove("hidden");
+        } else {
+          statusEl.textContent = "Sorry, " + user.email + " isn't on the approved list.";
+        }
+      } catch (e) {
+        statusEl.textContent = "Sorry, this account doesn't have access.";
+      }
+    });
+  </script>
 </body>
 </html>
